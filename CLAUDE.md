@@ -47,8 +47,7 @@ installs `scrape-hub-client`, runs `setup`, then for each assignment runs `cwd=f
 - Exit code 0 = finished normally (including "queue empty"). Non-zero = the worker waits a bit and asks for new work.
 - The process gets SIGINT when its time is up (then SIGTERM, then SIGKILL): catch it, call `hub.close("failed", ...)`, exit.
 - Authentication is automatic: the client mints a GitHub OIDC token (the workflow grants `id-token: write`). No secrets.
-- The India pool servers (`vpsin`, `vpsin2`) do not run tasks since 2026-11-12 (the hub has them turned off): every task
-  runs on GitHub runners, directly or through the hub's Mumbai proxies (`proxy="IN"`).
+- A pool task runs on a GitHub runner, directly or through one of the hub's proxies (`proxy="IN"`).
 
 ### Projects, pool entries, health checks (`setup_family.py`, from GitHub Actions in the family repo only)
 
@@ -76,9 +75,7 @@ seed_queue(name, [{"key": "page-1", "payload": {"url": "...", "expected": 20}}, 
   proxies (10 static Mumbai IPs), **one proxy per worker**; the task gets it as `HTTPS_PROXY` / `HTTP_PROXY` (requests, httpx, curl
   use them by themselves) and `SCRAPE_PROXY` (for Playwright and other explicit proxy settings). No free proxy = the project waits.
   A family borrows at most 4 at once by default. This is the first choice for India-only sites. Details: [Proxies](/docs/17-proxies).
-- `geo`: not used since 2026-11-12, because the India pool servers are off. The hub stores a `geo="IN"` that a family sends as
-  `proxy="IN"`. For a site that refuses GitHub's runners (many `.gov.in` / `.nic.in` portals), use `proxy="IN"` (above);
-  for a site that answers GitHub's runners, use neither.
+- `geo`: an old name; the hub stores it as `proxy`.
 
 ### The client in a task (`scrape_hub_client.HubClient`)
 
@@ -206,22 +203,20 @@ per thread. `HubClient` is thread-safe for `record`, `metric`, `failure`, `uploa
 - Fetching what is already stored, when the site's ids allow checking first.
 - Renaming tasks in `scrape.json` without updating the projects' pool entries (`set_pool`).
 
-## India pool servers (`geo`): not used
+## Sites that refuse requests from outside India
 
-- Since 2026-11-12 the India pool servers (`vpsin`, `vpsin2`) do not scrape. The hub has them turned off.
-- `geo="IN"` is not used. The hub stores a `geo="IN"` that a family sends as `proxy="IN"`. `geo=""` clears an old value.
-- Many Indian government sites (most `.gov.in` / `.nic.in`) refuse requests from outside India. GitHub runners are in the US/EU.
-  For a site that refuses GitHub's runners, use `proxy="IN"` (next section). For a site that answers them, use neither.
+- Many Indian government sites (`.gov.in` / `.nic.in`) refuse requests from outside India. GitHub runners are in the US/EU.
+- The hub lends two kinds of proxy: **Indian** (`IN`) and **foreign** (`US`, `SG`, `IE`). For a site that refuses GitHub's runners, use
+  `proxy="IN"` in `set_pool` (next section). For a site that answers them, use neither.
+- An old `geo` value counts as `proxy`.
 - Run the **Setup** workflow after a change to `set_pool`.
-- The team boxes are on dev-vps-3 in Mumbai (since 2026-11-12). Many India-only sites answer there. For a site that refuses it,
-  use `myproxy` (next section).
 - Testing: parse saved pages offline (`tests/pages/` + `tests/test_parse.py`); `myproxy run scrape-check --items 2` checks a
   scraper end to end through an Indian IP.
 
 ## Proxies (`proxy="IN"`)
 
-The hub has 10 static proxies in Mumbai (10 Indian IPs). Sites that refuse foreign visitors (most `.gov.in` / `.nic.in`) answer
-through them. They are the way to reach India-only sites: the work runs on the pool's GitHub runners.
+The hub lends Indian and foreign proxies (counts: scrape.s1d.me → Runners → Proxies). Sites that refuse foreign visitors (most `.gov.in` / `.nic.in`) answer
+through an Indian one. They are the way to reach India-only sites: the work runs on the pool's GitHub runners.
 
 - `set_pool(..., proxy="IN")` in `setup_family.py` (then run the **Setup** workflow): GitHub pool workers take that project's work and
   **each worker borrows one proxy** for its assignment (one worker per IP). With no proxy free the project waits; the hub starts no

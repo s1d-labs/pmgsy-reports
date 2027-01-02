@@ -411,7 +411,8 @@ def report(ctx, p):
     day, n = time.strftime("%Y%m%d"), 0
     for k, (prefix, v) in enumerate(leaves):
         name = leaf_name(v)
-        if name != spec["leaf"]:
+        # Sanctioned Projects names its leaf report "...Subreport2" for scheme 2 (PMGSY-II)
+        if name != spec["leaf"] and not (kind == "sanctioned" and p["scheme"] == 2 and name == spec["leaf"] + "2"):
             raise ValueError(f"{kind}: reached report {name}, expected {spec['leaf']} (path {prefix})")
         m = _store_rows(ctx, kind, p, spec, v, k, day)
         if m is None:
